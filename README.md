@@ -1,1 +1,62 @@
-# whisky-journal
+# Whisky Journal 🥃
+
+A phone-first app to remember what you tasted at whisky festivals, tastings and at home:
+photos, quick notes, scores, barcodes and price lookups at Dutch shops.
+
+It's a **PWA** (installable web app): everything is stored **on your phone** (IndexedDB). No account and no server, and nothing runs in the cloud.
+
+## Features
+
+- **Events**: festival, tasting, at home, bar. Date, location, who was there.
+- **Drams**: photo of the label (shrunk to ~300 KB), distillery, name, age, ABV, vintage, cask, bottler.
+- **Tasting**: ½-star score, quick "cryptic" notes, optional nose/palate/finish, flavour tags.
+- **Save + next**: log a whole festival table quickly.
+- **Barcode**: read on the device (zxing-wasm) from the label photo or a separate barcode photo.
+  The app checks your own earlier drams first, then [Open Food Facts](https://world.openfoodfacts.org) (free, patchy whisky coverage).
+- **"Had this before?"**: shows earlier drams with the same barcode or name while you type.
+- **Look it up**: Google Lens (via the phone's share sheet), Google Images, Google Shopping NL,
+  and quick searches on Whiskybase, Drankdozijn, Gall & Gall, Whiskysite and Passie voor Whisky.
+  Shops are searched with a Google `site:` query, so the buttons keep working when shops change their sites.
+  Edit `src/lib/search.js` to add shops.
+- **All drams**: search everything (distillery, cask, notes, tags), filter on tasted / want to buy / bought.
+- **Backup & sharing**: export everything (with photos) as one JSON file; share one event via WhatsApp.
+  Importing merges (newer version of a dram wins; nothing gets deleted).
+- **Works offline** once installed (service worker).
+
+## Install on your phone
+
+- **iPhone**: open the site in Safari → Share → *Add to Home Screen*.
+- **Android**: open in Chrome → ⋮ → *Install app*.
+
+Installing it matters: browsers can clear storage of websites you don't use, but installed apps are kept.
+Still, export a backup now and then (Backup tab).
+
+## Development
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # output in dist/
+npm run preview
+```
+
+Stack: Vite + Svelte 5, `idb` for IndexedDB, `zxing-wasm` for barcodes, `vite-plugin-pwa` for offline/installing.
+
+The camera needs HTTPS (or localhost). To test on your phone during development, use `npm run dev -- --host` with an HTTPS tunnel, or deploy.
+
+## Deploy
+
+Pushing to `main` builds and publishes to GitHub Pages via `.github/workflows/deploy.yml`.
+Enable it once in the repo: *Settings → Pages → Source: GitHub Actions*.
+The app will be at `https://<user>.github.io/whisky-journal/`.
+
+Any static host works too (Cloudflare Pages, Netlify, your own nginx): just serve `dist/`.
+
+## Roadmap ideas
+
+- Automatic label reading (photo → fields) with an AI vision model (Gemini Flash / Claude), optionally with the user's own API key.
+- Label text reading on the device (Tesseract.js) to pre-fill the search.
+- Live camera barcode scanning instead of taking a photo.
+- Optional sync between friends (e.g. Supabase) for shared live events.
+- Stats: favourite distilleries, regions, average score per cask type.
+- Dutch translation.
