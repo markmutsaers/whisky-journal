@@ -1,6 +1,7 @@
 <script>
   import { listDrams, listEvents, matches, STATUSES } from '../lib/db.js';
   import DramCard from './DramCard.svelte';
+  import { go } from '../lib/router.svelte.js';
 
   let drams = $state([]);
   let events = $state({});
@@ -37,3 +38,4 @@
     <p class="empty">{drams.length ? 'Nothing matches.' : 'Nothing logged yet.'}</p>
   {/each}
 </main>
+<button class="fab" aria-label="Add dram" onclick={() => go('#/dram/new')}>+</button>

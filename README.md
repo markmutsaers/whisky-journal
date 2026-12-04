@@ -9,6 +9,10 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
 
 - **Events**: festival, tasting, at home, bar. Date, location, who was there.
 - **Drams**: photo of the label (shrunk to ~300 KB), distillery, name, age, ABV, vintage, cask, bottler.
+- **Autocomplete & auto-fill**: a built-in catalogue of ~175 brands (`src/lib/brands.js`): Scotch by region, Irish, American, Japanese,
+  Dutch, Belgian and more. Picking a brand fills in type, region and country; picking a known expression (e.g. Ardbeg Uigeadail)
+  fills in age, ABV, cask and "Official bottling". Only empty or auto-filled fields are changed, never what you typed.
+  Your own earlier entries are suggested too.
 - **Tasting**: ½-star score, quick "cryptic" notes, optional nose/palate/finish, flavour tags.
 - **Save + next**: log a whole festival table quickly.
 - **Barcode**: read on the device (zxing-wasm) from the label photo or a separate barcode photo.
@@ -18,7 +22,7 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
   and quick searches on Whiskybase, Drankdozijn, Gall & Gall, Whiskysite and Passie voor Whisky.
   Shops are searched with a Google `site:` query, so the buttons keep working when shops change their sites.
   Edit `src/lib/search.js` to add shops.
-- **All drams**: search everything (distillery, cask, notes, tags), filter on tasted / want to buy / bought.
+- **All drams**: search everything (distillery, type, region, cask, notes, tags), add a dram without an event, filter on tasted / want to buy / bought.
 - **Backup & sharing**: export everything (with photos) as one JSON file; share one event via WhatsApp.
   Importing merges (newer version of a dram wins; nothing gets deleted).
 - **Works offline** once installed (service worker).

@@ -76,6 +76,8 @@ export function newDram(partial = {}) {
     abv: '',
     cask: '',
     region: '',
+    country: '',
+    type: '', // Single malt, Bourbon, … (see brands.js TYPES)
     barcode: '',
     score: 0, // 0 = not rated, 1..10 = half stars (5 stars)
     nose: '',
@@ -146,13 +148,15 @@ function plain(obj) {
 // Simple text search over the fields people remember.
 export function matches(dram, query) {
   if (!query) return true;
-  const hay = [dram.name, dram.distillery, dram.bottler, dram.age, dram.cask, dram.region, dram.notes, dram.nose, dram.palate, dram.finish, dram.barcode, ...(dram.tags || [])]
+  const hay = [dram.name, dram.distillery, dram.bottler, dram.age, dram.cask, dram.region, dram.country, dram.type, dram.notes, dram.nose, dram.palate, dram.finish, dram.barcode, ...(dram.tags || [])]
     .join(' ')
     .toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
 export function dramTitle(d) {
-  const parts = [d.distillery, d.name, d.age && (/\d$/.test(d.age) ? `${d.age}y` : d.age)].filter(Boolean);
+  // Skip the age when the name already says it ("12 Year Old").
+  const showAge = d.age && !new RegExp(`\\b${String(d.age).replace(/\D/g, '')}\\b`).test(d.name || '');
+  const parts = [d.distillery, d.name, showAge && (/\d$/.test(d.age) ? `${d.age}y` : d.age)].filter(Boolean);
   return parts.join(' ') || 'Unnamed dram';
 }

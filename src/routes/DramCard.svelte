@@ -4,7 +4,7 @@
   import Stars from './Stars.svelte';
 
   let { dram, showEvent = null } = $props();
-  const details = $derived([dram.abv && `${dram.abv}%`, dram.cask, dram.bottler].filter(Boolean).join(' · '));
+  const details = $derived([dram.type, dram.region || dram.country, dram.abv && `${dram.abv}%`, dram.cask].filter(Boolean).join(' · '));
 </script>
 
 <a class="card" href="#/dram/{dram.id}">

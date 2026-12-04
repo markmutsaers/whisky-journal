@@ -6,6 +6,7 @@
   import { SHOPS, googleImages, googleShopping, shopSearch, searchQuery, shareToLens, lookupBarcode } from '../lib/search.js';
   import { go, back } from '../lib/router.svelte.js';
   import Stars from './Stars.svelte';
+  import { BRANDS, BOTTLERS, TYPES, findBrand, findExpression } from '../lib/brands.js';
 
   let { id = null, eventId = null } = $props();
 
@@ -14,6 +15,7 @@
   let busy = $state('');
   let message = $state('');
   let previous = $state([]); // earlier drams that look like this one
+  let pastDrams = $state([]); // all earlier drams, for autocomplete from your own entries
   let customTag = $state('');
   let photoInput, barcodeInput;
 
@@ -21,6 +23,7 @@
 
   $effect(() => {
     listEvents().then((e) => (events = e));
+    listDrams().then((d) => (pastDrams = d));
     if (id) getDram(id).then((d) => d && (dram = d));
   });
 
@@ -37,6 +40,61 @@
     }, 400);
     return () => clearTimeout(t);
   });
+
+  // ---- Autocomplete + auto-fill from the brand catalogue ----
+  // Fields we filled in automatically. They may be overwritten again when the brand/expression changes;
+  // anything you typed yourself is never touched.
+  const auto = {};
+  function autoSet(field, value) {
+    if (!dram[field] || dram[field] === auto[field]) {
+      dram[field] = value || '';
+      auto[field] = value || '';
+    }
+  }
+
+  const brand = $derived(findBrand(dram.distillery));
+  const expression = $derived(findExpression(brand, dram.name));
+
+  $effect(() => {
+    const b = brand;
+    untrack(() => {
+      autoSet('type', b?.type);
+      autoSet('region', b?.region);
+      autoSet('country', b?.country);
+    });
+  });
+  $effect(() => {
+    const e = expression;
+    untrack(() => {
+      autoSet('age', e?.age);
+      autoSet('abv', e?.abv);
+      autoSet('cask', e?.cask);
+      autoSet('bottler', e ? 'Official bottling (OB)' : '');
+    });
+  });
+
+  const uniq = (xs) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const brandOptions = $derived.by(() => {
+    const own = uniq(pastDrams.map((d) => d.distillery)).filter((n) => !findBrand(n));
+    return [...BRANDS.map((b) => ({ value: b.name, label: [b.type, b.region || b.country].filter(Boolean).join(' · ') })), ...own.map((n) => ({ value: n, label: 'your entries' }))];
+  });
+  const expressionOptions = $derived.by(() => {
+    const known = (brand?.expressions ?? []).map((e) => ({ value: e.name, label: [e.age && `${e.age}y`, e.abv && `${e.abv}%`, e.cask].filter(Boolean).join(' · ') }));
+    const own = uniq(pastDrams.filter((d) => d.distillery?.toLowerCase() === dram.distillery?.toLowerCase()).map((d) => d.name)).filter((n) => !known.some((k) => k.value === n));
+    return [...known, ...own.map((n) => ({ value: n, label: 'your entries' }))];
+  });
+  const bottlerOptions = $derived(uniq([...BOTTLERS, ...pastDrams.map((d) => d.bottler)]));
+  const caskOptions = $derived(uniq(['Ex-bourbon', 'Oloroso sherry', 'PX sherry', 'Sherry & bourbon', 'Port finish', 'Red wine', 'Rum finish', 'Virgin oak', 'Madeira finish', 'Sauternes finish', 'Refill', ...pastDrams.map((d) => d.cask)]));
+  const regionOptions = $derived(uniq([...BRANDS.map((b) => b.region), ...pastDrams.map((d) => d.region)]));
+  const countryOptions = $derived(uniq([...BRANDS.map((b) => b.country), ...pastDrams.map((d) => d.country)]));
+
+  // Use the catalogue's spelling once you leave the field ("macallan" -> "The Macallan").
+  function tidyBrand() {
+    if (brand && dram.distillery !== brand.name) dram.distillery = brand.name;
+  }
+  function tidyExpression() {
+    if (expression && dram.name !== expression.name) dram.name = expression.name;
+  }
 
   const eventName = (eid) => events.find((e) => e.id === eid)?.name ?? 'no event';
   const query = $derived(searchQuery(dram));
@@ -98,7 +156,7 @@
   }
 
   function fillFrom(src) {
-    for (const k of ['name', 'distillery', 'bottler', 'age', 'vintage', 'abv', 'cask', 'region']) if (!dram[k] && src[k]) dram[k] = src[k];
+    for (const k of ['name', 'distillery', 'bottler', 'age', 'vintage', 'abv', 'cask', 'region', 'country', 'type']) if (!dram[k] && src[k]) dram[k] = src[k];
   }
 
   function toggleTag(tag) {
@@ -121,6 +179,8 @@
     if (addAnother) {
       // New, empty dram at the same event: fast logging at a festival.
       dram = newDram({ eventId: dram.eventId });
+      for (const k of Object.keys(auto)) delete auto[k];
+      listDrams().then((d) => (pastDrams = d));
       previous = [];
       message = 'Saved. Next one!';
       history.replaceState(null, '', `#/dram/new${dram.eventId ? `?event=${dram.eventId}` : ''}`);
@@ -175,9 +235,22 @@
   {/if}
 
   <!-- Identity -->
+  <datalist id="dl-brands">{#each brandOptions as o}<option value={o.value} label={o.label}></option>{/each}</datalist>
+  <datalist id="dl-expressions">{#each expressionOptions as o}<option value={o.value} label={o.label}></option>{/each}</datalist>
+  <datalist id="dl-bottlers">{#each bottlerOptions as v}<option value={v}></option>{/each}</datalist>
+  <datalist id="dl-casks">{#each caskOptions as v}<option value={v}></option>{/each}</datalist>
+  <datalist id="dl-types">{#each TYPES as v}<option value={v}></option>{/each}</datalist>
+  <datalist id="dl-regions">{#each regionOptions as v}<option value={v}></option>{/each}</datalist>
+  <datalist id="dl-countries">{#each countryOptions as v}<option value={v}></option>{/each}</datalist>
+
   <div class="grid2">
-    <label>Distillery / brand <input bind:value={dram.distillery} placeholder="Ardbeg" autocapitalize="words" /></label>
-    <label>Name / edition <input bind:value={dram.name} placeholder="Uigeadail" autocapitalize="words" /></label>
+    <label>Distillery / brand <input bind:value={dram.distillery} onchange={tidyBrand} list="dl-brands" placeholder="Ardbeg" autocapitalize="words" autocomplete="off" /></label>
+    <label>Name / edition <input bind:value={dram.name} onchange={tidyExpression} list="dl-expressions" placeholder={brand?.expressions[0]?.name ?? 'Uigeadail'} autocapitalize="words" autocomplete="off" /></label>
+  </div>
+  <div class="grid3">
+    <label>Type <input bind:value={dram.type} list="dl-types" placeholder="Single malt" autocomplete="off" /></label>
+    <label>Region <input bind:value={dram.region} list="dl-regions" placeholder="Islay" autocomplete="off" /></label>
+    <label>Country <input bind:value={dram.country} list="dl-countries" placeholder="Scotland" autocomplete="off" /></label>
   </div>
   <div class="grid3">
     <label>Age <input bind:value={dram.age} inputmode="numeric" placeholder="12" /></label>
@@ -185,8 +258,8 @@
     <label>Vintage <input bind:value={dram.vintage} inputmode="numeric" placeholder="2010" /></label>
   </div>
   <div class="grid2">
-    <label>Cask <input bind:value={dram.cask} placeholder="Oloroso sherry" /></label>
-    <label>Bottler <input bind:value={dram.bottler} placeholder="OB / Signatory…" /></label>
+    <label>Cask <input bind:value={dram.cask} list="dl-casks" placeholder="Oloroso sherry" autocomplete="off" /></label>
+    <label>Bottler <input bind:value={dram.bottler} list="dl-bottlers" placeholder="OB / Signatory…" autocomplete="off" /></label>
   </div>
 
   <!-- Tasting -->
