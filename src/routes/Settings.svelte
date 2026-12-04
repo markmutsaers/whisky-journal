@@ -1,5 +1,20 @@
 <script>
   import { exportFile, shareOrDownload, importFile } from '../lib/backup.js';
+  import { getPriceApi, setPriceApi, checkPrices } from '../lib/prices.js';
+
+  let priceApi = $state(getPriceApi());
+  let priceTest = $state('');
+  async function savePriceApi() {
+    setPriceApi(priceApi);
+    if (!priceApi.trim()) return (priceTest = 'Removed. Only search links will be shown.');
+    priceTest = 'Testing…';
+    try {
+      const r = await checkPrices('Talisker 10');
+      priceTest = `Works: ${r.shops.map((s) => `${s.shop} ${s.error ? 'error' : s.results.length + ' result(s)'}`).join(', ')}.`;
+    } catch (e) {
+      priceTest = `Not working: ${e.message}`;
+    }
+  }
 
   let message = $state('');
   let usage = $state('');
@@ -52,6 +67,14 @@
   <p class="small muted">Open an event and tap 📤. Send the file in WhatsApp; your friends import it here.</p>
 
   {#if message}<div class="notice">{message}</div>{/if}
+
+  <h2>Price check</h2>
+  <p class="small muted">Address of your price service (see <code>worker/README.md</code> in the repository). Leave empty to only use search links.</p>
+  <div class="row">
+    <input bind:value={priceApi} placeholder="https://whisky-prices.<you>.workers.dev" style="flex:1" inputmode="url" autocapitalize="off" />
+    <button onclick={savePriceApi}>Save</button>
+  </div>
+  {#if priceTest}<p class="small muted">{priceTest}</p>{/if}
 
   <h2>Install</h2>
   <p class="small muted">

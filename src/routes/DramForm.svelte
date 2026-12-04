@@ -5,6 +5,7 @@
   import { scanBarcode } from '../lib/barcode.js';
   import { SHOPS, googleImages, googleShopping, shopSearch, searchQuery, shareToLens, lookupBarcode } from '../lib/search.js';
   import { go, back } from '../lib/router.svelte.js';
+  import { checkPrices, getPriceApi, euro } from '../lib/prices.js';
   import Stars from './Stars.svelte';
   import { BRANDS, BOTTLERS, TYPES, findBrand, findExpression } from '../lib/brands.js';
 
@@ -17,7 +18,11 @@
   let previous = $state([]); // earlier drams that look like this one
   let pastDrams = $state([]); // all earlier drams, for autocomplete from your own entries
   let customTag = $state('');
-  let photoInput, barcodeInput;
+  let photoInput, galleryInput, barcodeInput;
+  let prices = $state(null); // result of the automatic price check
+  let pricesBusy = $state(false);
+  let pricesError = $state('');
+  const hasPriceApi = !!getPriceApi();
 
   const FLAVOURS = ['peat', 'smoke', 'sherry', 'bourbon cask', 'wine cask', 'fruity', 'citrus', 'vanilla', 'honey', 'spicy', 'oak', 'chocolate', 'nutty', 'floral', 'salty', 'medicinal', 'sweet', 'dry'];
 
@@ -168,6 +173,25 @@
     customTag = '';
   }
 
+  async function runPriceCheck() {
+    pricesBusy = true;
+    pricesError = '';
+    try {
+      prices = await checkPrices(query);
+    } catch (e) {
+      pricesError = navigator.onLine ? e.message : 'No internet connection. Try again later.';
+    } finally {
+      pricesBusy = false;
+    }
+  }
+  const priceRows = $derived((prices?.shops ?? []).flatMap((s) => s.results.map((r) => ({ ...r, shop: s.shop }))));
+  const cheapest = $derived(priceRows.filter((r) => r.relevance === 1 && /70\s*cl/i.test(r.volume)).sort((a, b) => a.price - b.price)[0] ?? null);
+  function usePrice(r) {
+    dram.price = r.price.toFixed(2);
+    dram.shop = r.shop;
+    dram.priceCheckedAt = Date.now();
+  }
+
   async function lens() {
     if (!dram.photo) return;
     const ok = await shareToLens(dram.photo, query || 'Whisky');
@@ -205,6 +229,7 @@
 <main class="stack">
   <!-- Photo -->
   <input bind:this={photoInput} type="file" accept="image/*" capture="environment" hidden onchange={onPhoto} />
+  <input bind:this={galleryInput} type="file" accept="image/*" hidden onchange={onPhoto} />
   <input bind:this={barcodeInput} type="file" accept="image/*" capture="environment" hidden onchange={onBarcodePhoto} />
 
   {#if dram.photo}
@@ -215,6 +240,7 @@
     <button type="button" class="primary big" onclick={() => photoInput.click()}>📷 Photo of the label</button>
   {/if}
   <div class="row">
+    <button type="button" onclick={() => galleryInput.click()}>🖼 {dram.photo ? 'Other photo' : 'From gallery'}</button>
     <button type="button" onclick={() => barcodeInput.click()}>▥ Scan barcode</button>
     {#if dram.barcode}<span class="chip">{dram.barcode}</span>{/if}
   </div>
@@ -302,6 +328,36 @@
     <label>Price € <input bind:value={dram.price} inputmode="decimal" placeholder="59.95" /></label>
     <label>Shop <input bind:value={dram.shop} placeholder="Where (cheapest)" /></label>
   </div>
+  {#if dram.priceCheckedAt}<p class="muted small" style="margin:0">Price checked {new Date(dram.priceCheckedAt).toLocaleDateString()}</p>{/if}
+
+  {#if query && hasPriceApi}
+    <button type="button" onclick={runPriceCheck} disabled={pricesBusy}>{pricesBusy ? 'Checking shops…' : '💶 Check prices at Dutch shops'}</button>
+    {#if pricesError}<div class="notice">{pricesError}</div>{/if}
+    {#if prices}
+      <div class="prices">
+        {#each priceRows as r}
+          <div class="price-row" class:best={r === cheapest}>
+            <a href={r.url} target="_blank" rel="noopener" class="body">
+              <div class="small muted">{r.shop}{r.volume ? ` · ${r.volume}` : ''}{r === cheapest ? ' · cheapest' : ''}</div>
+              <div>{r.name}</div>
+            </a>
+            <div class="amount">
+              {#if r.oldPrice}<s class="muted small">{euro(r.oldPrice)}</s>{/if}
+              <b>{euro(r.price)}</b>
+            </div>
+            <button type="button" class="small" onclick={() => usePrice(r)}>Use</button>
+          </div>
+        {:else}
+          <p class="muted small">No matching bottles at {prices.shops.map((s) => s.shop).join(' or ')}.</p>
+        {/each}
+        {#each prices.shops.filter((s) => s.error) as s}<p class="muted small">{s.shop}: could not check ({s.error}).</p>{/each}
+        <p class="muted small" style="margin:.3rem 0 0">
+          Not checked automatically (they block it):
+          {#each prices.links as l, i}{i ? ' · ' : ' '}<a href={l.searchUrl} target="_blank" rel="noopener">{l.shop}</a>{/each}
+        </p>
+      </div>
+    {/if}
+  {/if}
 
   <!-- Search -->
   <h2>Look it up</h2>
@@ -322,7 +378,7 @@
         {/each}
       </div>
     {/if}
-    <p class="muted small" style="margin:0">Google Lens: pick <b>Google</b> in the share menu. Copy the bottle name back into the fields above.</p>
+    <p class="muted small" style="margin:0">Google Lens: pick <b>Google</b> in the share menu. Copy the bottle name back into the fields above. To use an older picture, tap <b>🖼 From gallery</b> at the top first.</p>
   {/if}
 
   <div class="actions">
@@ -341,5 +397,11 @@
     padding: .6rem 0; background: linear-gradient(transparent, var(--bg) 35%);
   }
   .actions .primary { flex: 1; }
+  .prices { display: grid; gap: .4rem; }
+  .price-row { display: flex; gap: .6rem; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .6rem; }
+  .price-row.best { border-color: var(--accent); }
+  .price-row .body { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+  .price-row .amount { display: grid; justify-items: end; white-space: nowrap; }
+  .price-row button { padding: .3rem .6rem; }
   details summary { cursor: pointer; }
 </style>

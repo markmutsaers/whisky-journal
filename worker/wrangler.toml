@@ -1,0 +1,7 @@
+name = "whisky-prices"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Which websites may call this service. Add your own domain if you host the app elsewhere.
+ALLOWED_ORIGINS = "https://markmutsaers.github.io,http://localhost:5173,http://localhost:4173"

@@ -1,9 +1,12 @@
 // Search shortcuts. These open in the browser / Google app; nothing is scraped.
 // Shop buttons use a Google "site:" search so they keep working when a shop changes its own search page.
+// `url` = the shop's own search page; otherwise a Google site: search.
 export const SHOPS = [
+  { name: 'Gall & Gall', url: (q) => `https://www.gall.nl/zoeken/?q=${encodeURIComponent(q)}` },
+  { name: 'Drankdozijn', url: (q) => `https://www.drankdozijn.nl/zoeken?zoekterm=${encodeURIComponent(q)}` },
+  { name: 'Drankgigant', url: (q) => `https://www.drankgigant.nl/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+  { name: 'Topslijter', url: (q) => `https://www.uwtopslijter.nl/assortiment?q=${encodeURIComponent(q)}` },
   { name: 'Whiskybase', domain: 'whiskybase.com' },
-  { name: 'Drankdozijn', domain: 'drankdozijn.nl' },
-  { name: 'Gall & Gall', domain: 'gall.nl' },
   { name: 'Whiskysite', domain: 'whiskysite.nl' },
   { name: 'Passie voor Whisky', domain: 'passievoorwhisky.nl' }
 ];
@@ -12,10 +15,18 @@ const g = (q, extra = '') => `https://www.google.com/search?q=${encodeURICompone
 
 export const googleImages = (q) => g(q, '&udm=2');
 export const googleShopping = (q) => g(q, '&udm=28&gl=nl&hl=nl');
-export const shopSearch = (shop, q) => g(`site:${shop.domain} ${q}`);
+export const shopSearch = (shop, q) => (shop.url ? shop.url(q) : g(`site:${shop.domain} ${q}`));
 
 export function searchQuery(d) {
-  return [d.distillery, d.name, d.age && `${d.age}`, d.vintage, d.bottler].filter(Boolean).join(' ').trim() || d.barcode || '';
+  const name = d.name || '';
+  const age = d.age && !new RegExp(`\\b${String(d.age).replace(/\D/g, '')}\\b`).test(name) ? String(d.age) : '';
+  const vintage = d.vintage && !name.includes(d.vintage) ? d.vintage : '';
+  // Official bottlings are the default in shops; independent bottlers help find the right bottle.
+  const bottler = d.bottler && !/official|^ob$/i.test(d.bottler) ? d.bottler : '';
+  const distillery = (d.distillery || '').replace(/^the\s+/i, '');
+  // "Year Old" helps nobody at a shop search: "Lagavulin 16 Year Old" -> "Lagavulin 16".
+  const tidyName = name.replace(/\b(years?|yo)\s*old\b/gi, '').replace(/\s+/g, ' ').trim();
+  return [distillery, tidyName, age, vintage, bottler].filter(Boolean).join(' ').trim() || d.barcode || '';
 }
 
 /**

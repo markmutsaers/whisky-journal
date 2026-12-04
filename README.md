@@ -18,10 +18,14 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
 - **Barcode**: read on the device (zxing-wasm) from the label photo or a separate barcode photo.
   The app checks your own earlier drams first, then [Open Food Facts](https://world.openfoodfacts.org) (free, patchy whisky coverage).
 - **"Had this before?"**: shows earlier drams with the same barcode or name while you type.
+- **Photos from the gallery**: use an older photo (e.g. one you took at the festival) instead of the camera,
+  and send it to Google Lens.
 - **Look it up**: Google Lens (via the phone's share sheet), Google Images, Google Shopping NL,
-  and quick searches on Whiskybase, Drankdozijn, Gall & Gall, Whiskysite and Passie voor Whisky.
-  Shops are searched with a Google `site:` query, so the buttons keep working when shops change their sites.
+  and direct searches at Gall & Gall, Drankdozijn, Drankgigant, Topslijter, Whiskybase, Whiskysite and Passie voor Whisky.
   Edit `src/lib/search.js` to add shops.
+- **Automatic price check**: one tap compares Drankgigant and Topslijter, marks the cheapest 70 cl bottle,
+  and "Use" saves price and shop. Gall & Gall and Drankdozijn block automated requests, so they get links.
+  Needs the small free price service in [`worker/`](worker/README.md) (Cloudflare Worker).
 - **All drams**: search everything (distillery, type, region, cask, notes, tags), add a dram without an event, filter on tasted / want to buy / bought.
 - **Backup & sharing**: export everything (with photos) as one JSON file; share one event via WhatsApp.
   Importing merges (newer version of a dram wins; nothing gets deleted).
@@ -42,6 +46,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # output in dist/
 npm run preview
+npm test           # price service parser + worker tests
 ```
 
 Stack: Vite + Svelte 5, `idb` for IndexedDB, `zxing-wasm` for barcodes, `vite-plugin-pwa` for offline/installing.

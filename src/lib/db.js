@@ -88,6 +88,7 @@ export function newDram(partial = {}) {
     status: 'tasted',
     price: '',
     shop: '',
+    priceCheckedAt: null, // when the price was taken from an automatic price check
     createdAt: Date.now(),
     updatedAt: Date.now(),
     ...partial
