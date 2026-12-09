@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: php php/test.php
       - run: npm run build
         env:
           # Address of the price service (worker/README.md). Optional.
