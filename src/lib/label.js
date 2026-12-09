@@ -29,6 +29,19 @@ export function getLabelSettings() {
   };
 }
 export const saveLabelSettings = (s) => localStorage.setItem(KEY, JSON.stringify(s));
+
+// How this person prefers to identify bottles; the others stay available as secondary buttons.
+export const IDENTIFY_METHODS = {
+  claude: 'Claude: reads the label automatically (paid, needs setup)',
+  lens: 'Google Lens: search with the photo, paste the name back (free)',
+  images: 'Google Images: search by name or barcode (free)'
+};
+export function getIdentifyMethod() {
+  const saved = localStorage.getItem('identifyWith');
+  if (saved && IDENTIFY_METHODS[saved]) return saved;
+  return labelReadingReady() ? 'claude' : 'lens';
+}
+export const setIdentifyMethod = (m) => localStorage.setItem('identifyWith', m);
 export function labelReadingReady(s = getLabelSettings()) {
   return (s.mode === 'host' && !!s.hostUrl) || (s.mode === 'direct' && !!s.apiKey);
 }

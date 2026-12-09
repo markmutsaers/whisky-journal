@@ -1,12 +1,18 @@
 <script>
   import { exportFile, shareOrDownload, importFile } from '../lib/backup.js';
   import { getPriceApi, setPriceApi, checkPrices } from '../lib/prices.js';
-  import { getLabelSettings, saveLabelSettings, MODELS } from '../lib/label.js';
+  import { getLabelSettings, saveLabelSettings, MODELS, IDENTIFY_METHODS, getIdentifyMethod, setIdentifyMethod, labelReadingReady } from '../lib/label.js';
 
   let label = $state(getLabelSettings());
   let labelSaved = $state('');
+  let identify = $state(getIdentifyMethod());
+  // Only remember the method when it was chosen here; otherwise Claude becomes the main method once set up.
+  let identifyChosen = !!localStorage.getItem('identifyWith');
   function saveLabel() {
     saveLabelSettings($state.snapshot(label));
+    if (identifyChosen) setIdentifyMethod(identify);
+    else identify = getIdentifyMethod();
+    if (identify === 'claude' && !labelReadingReady()) return (labelSaved = 'Saved, but Claude is not set up yet: until then Google Lens is used.');
     labelSaved = label.mode === 'off' ? 'Label reading is off.' : 'Saved. Take a photo of a label to try it.';
   }
 
@@ -84,8 +90,16 @@
   </div>
   {#if priceTest}<p class="small muted">{priceTest}</p>{/if}
 
-  <h2>Label reading</h2>
-  <p class="small muted">Reads distillery, name, age, ABV, cask and more from the label photo with Claude (needs internet).</p>
+  <h2>Identifying bottles</h2>
+  <label>Main way to identify a bottle
+    <select bind:value={identify} onchange={() => (identifyChosen = true)}>
+      {#each Object.entries(IDENTIFY_METHODS) as [k, v]}<option value={k}>{v}</option>{/each}
+    </select>
+  </label>
+  <p class="small muted">The chosen way gets the big button under the photo. The others stay available under "Look it up".</p>
+
+  <h3 class="small muted" style="margin-top:.6rem">Claude label reading</h3>
+  <p class="small muted">Reads distillery, name, age, ABV, cask and more from the label photo (needs internet and an API key).</p>
   <label>How
     <select bind:value={label.mode}>
       <option value="off">Off</option>

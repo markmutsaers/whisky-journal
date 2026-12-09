@@ -6,7 +6,8 @@
   import { SHOPS, googleImages, googleShopping, shopSearch, searchQuery, shareToLens, lookupBarcode } from '../lib/search.js';
   import { go, back } from '../lib/router.svelte.js';
   import { checkPrices, getPriceApi, euro } from '../lib/prices.js';
-  import { readLabel, getLabelSettings, labelReadingReady } from '../lib/label.js';
+  import { readLabel, getLabelSettings, labelReadingReady, getIdentifyMethod } from '../lib/label.js';
+  import { parsePasted } from '../lib/paste.js';
   import Stars from './Stars.svelte';
   import { BRANDS, BOTTLERS, TYPES, findBrand, findExpression } from '../lib/brands.js';
 
@@ -27,6 +28,9 @@
   const labelSettings = getLabelSettings();
   const canReadLabel = labelReadingReady(labelSettings);
   let labelBusy = $state(false);
+  // Preferred way to identify the bottle. Claude only when it is set up; otherwise fall back to Lens.
+  const chosen = getIdentifyMethod();
+  const identify = chosen === 'claude' && !canReadLabel ? 'lens' : chosen;
 
   const FLAVOURS = ['peat', 'smoke', 'sherry', 'bourbon cask', 'wine cask', 'fruity', 'citrus', 'vanilla', 'honey', 'spicy', 'oak', 'chocolate', 'nutty', 'floral', 'salty', 'medicinal', 'sweet', 'dry'];
 
@@ -126,7 +130,44 @@
     } finally {
       busy = '';
     }
-    if (dram.photo && canReadLabel && labelSettings.auto) readLabelNow();
+    if (dram.photo && identify === 'claude' && labelSettings.auto) readLabelNow();
+  }
+
+  // Fill fields found by Claude or by pasting. Only empty or auto-filled fields change, and what was found
+  // is protected from the brand catalogue's auto-fill (the label/source knows better).
+  function applyFound(found) {
+    const filled = [];
+    for (const k of LABEL_FIELDS) {
+      let v = (found[k] || '').trim();
+      if (!v) continue;
+      if (k === 'distillery') v = findBrand(v)?.name ?? v; // catalogue spelling
+      if (!dram[k] || dram[k] === auto[k]) {
+        dram[k] = v;
+        delete auto[k];
+        filled.push(k);
+      }
+    }
+    return filled;
+  }
+  const summary = () => [dram.distillery, dram.name, dram.age && `${dram.age}y`, dram.abv && `${dram.abv}%`].filter(Boolean).join(' · ');
+
+  // Paste a bottle name copied from Google Lens / a shop / Whiskybase.
+  async function pasteName() {
+    let text = '';
+    try {
+      text = (await navigator.clipboard?.readText?.()) || '';
+    } catch {
+      /* no clipboard permission: ask instead */
+    }
+    if (!text.trim()) text = prompt('Paste the bottle name (e.g. copied from Google Lens):') || '';
+    if (!text.trim()) return;
+    const found = parsePasted(text);
+    const filled = applyFound(found);
+    message = filled.length
+      ? `Pasted: ${summary()}. Please check the fields.`
+      : Object.keys(found).length
+        ? 'Pasted, but those fields were already filled in. Clear a field to replace it.'
+        : 'Could not recognise a bottle in the pasted text.';
   }
 
   // ---- Automatic label reading ----
@@ -136,21 +177,9 @@
     labelBusy = true;
     try {
       const out = await readLabel(dram.photo, labelSettings);
-      const filled = [];
-      for (const k of LABEL_FIELDS) {
-        let v = (out[k] || '').trim();
-        if (!v) continue;
-        if (k === 'distillery') v = findBrand(v)?.name ?? v; // catalogue spelling
-        if (!dram[k] || dram[k] === auto[k]) {
-          dram[k] = v;
-          delete auto[k]; // read from the label: the brand catalogue must not overwrite it
-          filled.push(k);
-        }
-      }
+      const filled = applyFound(out);
       if (out.extra && !dram.notes) dram.notes = `Label: ${out.extra}`;
-      message = filled.length
-        ? `Label read: ${[dram.distillery, dram.name, dram.age && `${dram.age}y`, dram.abv && `${dram.abv}%`].filter(Boolean).join(' · ')}. Please check the fields.`
-        : 'Label read, but all fields were already filled in.';
+      message = filled.length ? `Label read: ${summary()}. Please check the fields.` : 'Label read, but all fields were already filled in.';
     } catch (e) {
       message = e.message;
     } finally {
@@ -276,11 +305,27 @@
   <div class="row">
     <button type="button" onclick={() => galleryInput.click()}>🖼 {dram.photo ? 'Other photo' : 'From gallery'}</button>
     <button type="button" onclick={() => barcodeInput.click()}>▥ Scan barcode</button>
-    {#if dram.photo && canReadLabel}
-      <button type="button" onclick={readLabelNow} disabled={labelBusy}>{labelBusy ? 'Reading label…' : '✨ Read label'}</button>
-    {/if}
     {#if dram.barcode}<span class="chip">{dram.barcode}</span>{/if}
   </div>
+
+  <!-- Main way to identify the bottle (Backup → Identifying bottles); the others are under "Look it up". -->
+  {#if identify === 'claude' && dram.photo}
+    <div class="row">
+      <button type="button" class="primary" onclick={readLabelNow} disabled={labelBusy}>{labelBusy ? 'Reading label…' : '✨ Read label'}</button>
+    </div>
+  {:else if identify === 'lens' && dram.photo}
+    <div class="row">
+      <button type="button" class="primary" onclick={lens}>🔍 Identify with Google Lens</button>
+      <button type="button" onclick={pasteName}>📋 Paste name</button>
+    </div>
+    <p class="muted small" style="margin:0">In Google Lens, long-press the bottle name to copy it, come back and tap <b>Paste name</b>.</p>
+  {:else if identify === 'images'}
+    <div class="row">
+      {#if query}<a class="btn primary" target="_blank" rel="noopener" href={googleImages(query)}>🖼 Search Google Images</a>{/if}
+      <button type="button" onclick={pasteName}>📋 Paste name</button>
+    </div>
+    {#if !query}<p class="muted small" style="margin:0">Type part of the name or scan the barcode, then search Google Images.</p>{/if}
+  {/if}
 
   {#if busy}<div class="notice">{busy}</div>{/if}
   {#if message}<div class="notice">{message} <button class="ghost small" onclick={() => (message = '')}>✕</button></div>{/if}
@@ -399,10 +444,12 @@
   <!-- Search -->
   <h2>Look it up</h2>
   {#if !query && !dram.photo}
-    <p class="muted small">Add a photo or a name first.</p>
+    <p class="muted small">Add a photo or a name first, or <button type="button" class="ghost small" style="padding:0;color:var(--accent)" onclick={pasteName}>paste a bottle name</button>.</p>
   {:else}
     <div class="row">
+      {#if dram.photo && canReadLabel}<button type="button" onclick={readLabelNow} disabled={labelBusy}>✨ Read label (Claude)</button>{/if}
       {#if dram.photo}<button type="button" onclick={lens} title="Opens the share sheet: pick Google / Google Lens">🔍 Google Lens</button>{/if}
+      <button type="button" onclick={pasteName}>📋 Paste name</button>
       {#if query}
         <a class="btn" target="_blank" rel="noopener" href={googleImages(query)}>🖼 Images</a>
         <a class="btn" target="_blank" rel="noopener" href={googleShopping(query)}>💶 Prices (NL)</a>

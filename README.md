@@ -21,6 +21,10 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
 - **Automatic label reading**: after taking a photo, Claude reads distillery, name, age, ABV, cask, bottler, type and region
   from the label and fills in the empty fields (you check them). Runs through [`php/label.php`](php/README.md) on your own
   web host (API key stays on the server, friends use an access code) or directly with your own API key.
+- **Choose how to identify bottles** (Backup → Identifying bottles): Claude (automatic, paid), Google Lens (free) or
+  Google Images (free). The chosen way gets the big button under the photo; the others stay available.
+- **Paste name**: copy a bottle name in Google Lens, a shop or Whiskybase and paste it; the app recognises distillery,
+  edition, age, ABV and vintage using the brand catalogue (free, offline, `src/lib/paste.js`).
 - **Photos from the gallery**: use an older photo (e.g. one you took at the festival) instead of the camera,
   and send it to Google Lens.
 - **Look it up**: Google Lens (via the phone's share sheet), Google Images, Google Shopping NL,
