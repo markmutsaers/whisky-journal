@@ -18,6 +18,9 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
 - **Barcode**: read on the device (zxing-wasm) from the label photo or a separate barcode photo.
   The app checks your own earlier drams first, then [Open Food Facts](https://world.openfoodfacts.org) (free, patchy whisky coverage).
 - **"Had this before?"**: shows earlier drams with the same barcode or name while you type.
+- **Automatic label reading**: after taking a photo, Claude reads distillery, name, age, ABV, cask, bottler, type and region
+  from the label and fills in the empty fields (you check them). Runs through [`php/label.php`](php/README.md) on your own
+  web host (API key stays on the server, friends use an access code) or directly with your own API key.
 - **Photos from the gallery**: use an older photo (e.g. one you took at the festival) instead of the camera,
   and send it to Google Lens.
 - **Look it up**: Google Lens (via the phone's share sheet), Google Images, Google Shopping NL,
@@ -65,7 +68,6 @@ Any static host works too (Cloudflare Pages, Netlify, your own nginx): just serv
 
 ## Roadmap ideas
 
-- Automatic label reading (photo → fields) with an AI vision model (Gemini Flash / Claude), optionally with the user's own API key.
 - Label text reading on the device (Tesseract.js) to pre-fill the search.
 - Live camera barcode scanning instead of taking a photo.
 - Optional sync between friends (e.g. Supabase) for shared live events.

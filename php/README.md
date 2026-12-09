@@ -39,3 +39,38 @@ Needs PHP 7.4 or newer with `curl` (or `allow_url_fopen`), which is standard.
 The logic is the same as the Cloudflare Worker in `../worker/`; use whichever is easier for you.
 Test the parsers with `php php/test.php` (add `live` to query the real shops), and from the command line:
 `php prices.php "lagavulin 16"`.
+
+---
+
+# Label reading relay (`label.php`)
+
+Reads the label from a photo with Claude (distillery, name, age, ABV, cask, bottler, type, region…).
+`label.php` passes the photo on to the Claude API and adds your API key on the server, so the key never
+reaches a phone, and friends can use it with just an access code.
+
+## Install
+
+1. Get a Claude API key at <https://platform.claude.com> → Settings → API keys (add a little credit, e.g. €5).
+2. Copy `label-config.example.php` to `label-config.php` and fill in:
+   - `api_key`: your key;
+   - `access_code`: a code you make up (at least 6 characters) and share with friends using the app;
+   - `max_per_day`: daily limit (default 200) to protect your budget;
+   - `models`: which models the app may use.
+3. Upload `label.php` and `label-config.php` to the same folder as `prices.php`.
+4. In the app: **Backup → Label reading** → *Through my web host* → address `https://your-site.nl/whisky/label.php`,
+   your access code, pick a model → **Save**. Then take a photo of a label.
+
+Opening `label.php` in a browser shows a short error ("only accepts POST"): that means PHP runs it.
+
+**Costs** (roughly, per label photo): Claude Opus 5.5 ~€0.02, Sonnet 5.5 ~€0.01, Haiku 5.5 ~€0.001.
+Opus is the default because it reads difficult labels best; Haiku is plenty for clear front labels.
+
+**What gets through**: only label requests from the app: one message, allowed models, at most 4000 output tokens,
+no tools or system prompts, with the right access code, up to the daily limit. Calls from other websites are
+blocked by the browser (`ALLOWED_ORIGINS` at the top of `label.php`).
+
+**Host requirements**: PHP 7.4+ with curl, and support for `label.php/v1/messages` style addresses (PATH_INFO),
+which Apache and most hosts have. Your host must allow outgoing connections to `api.anthropic.com`.
+
+Prefer no web host? The app can also call Claude directly with your own API key (Backup → Label reading →
+*Directly*); the key is then stored on that phone.

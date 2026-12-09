@@ -1,6 +1,14 @@
 <script>
   import { exportFile, shareOrDownload, importFile } from '../lib/backup.js';
   import { getPriceApi, setPriceApi, checkPrices } from '../lib/prices.js';
+  import { getLabelSettings, saveLabelSettings, MODELS } from '../lib/label.js';
+
+  let label = $state(getLabelSettings());
+  let labelSaved = $state('');
+  function saveLabel() {
+    saveLabelSettings($state.snapshot(label));
+    labelSaved = label.mode === 'off' ? 'Label reading is off.' : 'Saved. Take a photo of a label to try it.';
+  }
 
   let priceApi = $state(getPriceApi());
   let priceTest = $state('');
@@ -75,6 +83,33 @@
     <button onclick={savePriceApi}>Save</button>
   </div>
   {#if priceTest}<p class="small muted">{priceTest}</p>{/if}
+
+  <h2>Label reading</h2>
+  <p class="small muted">Reads distillery, name, age, ABV, cask and more from the label photo with Claude (needs internet).</p>
+  <label>How
+    <select bind:value={label.mode}>
+      <option value="off">Off</option>
+      <option value="host">Through my web host (label.php)</option>
+      <option value="direct">Directly, with my own API key</option>
+    </select>
+  </label>
+  {#if label.mode === 'host'}
+    <label>Address of label.php <input bind:value={label.hostUrl} placeholder="https://your-site.nl/whisky/label.php" inputmode="url" autocapitalize="off" /></label>
+    <label>Access code <input bind:value={label.accessCode} placeholder="from label-config.php" autocapitalize="off" autocomplete="off" /></label>
+    <p class="small muted">The API key stays on your web host. See <code>php/README.md</code>.</p>
+  {:else if label.mode === 'direct'}
+    <label>Claude API key <input type="password" bind:value={label.apiKey} placeholder="sk-ant-..." autocapitalize="off" autocomplete="off" /></label>
+    <p class="small muted">Stored only on this phone. Anyone who can use this phone can read it, so prefer the web host option when sharing.</p>
+  {/if}
+  {#if label.mode !== 'off'}
+    <label>Model
+      <select bind:value={label.model}>
+        {#each Object.entries(MODELS) as [id, text]}<option value={id}>{text}</option>{/each}
+      </select>
+    </label>
+    <label class="row" style="color:var(--text)"><input type="checkbox" bind:checked={label.auto} style="width:auto" /> Read the label automatically after taking a photo</label>
+  {/if}
+  <div class="row"><button onclick={saveLabel}>Save</button>{#if labelSaved}<span class="small muted">{labelSaved}</span>{/if}</div>
 
   <h2>Install</h2>
   <p class="small muted">

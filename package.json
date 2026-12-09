@@ -11,13 +11,15 @@
     "test": "node --test worker/test/*.test.mjs"
   },
   "devDependencies": {
-    "vite": "^8.4.1",
-    "svelte": "^5.60.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "idb": "^8.0.4",
+    "zod": "^4.6.7",
     "zxing-wasm": "^3.1.8"
   }
 }

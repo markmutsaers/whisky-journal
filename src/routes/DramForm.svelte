@@ -6,6 +6,7 @@
   import { SHOPS, googleImages, googleShopping, shopSearch, searchQuery, shareToLens, lookupBarcode } from '../lib/search.js';
   import { go, back } from '../lib/router.svelte.js';
   import { checkPrices, getPriceApi, euro } from '../lib/prices.js';
+  import { readLabel, getLabelSettings, labelReadingReady } from '../lib/label.js';
   import Stars from './Stars.svelte';
   import { BRANDS, BOTTLERS, TYPES, findBrand, findExpression } from '../lib/brands.js';
 
@@ -23,6 +24,9 @@
   let pricesBusy = $state(false);
   let pricesError = $state('');
   const hasPriceApi = !!getPriceApi();
+  const labelSettings = getLabelSettings();
+  const canReadLabel = labelReadingReady(labelSettings);
+  let labelBusy = $state(false);
 
   const FLAVOURS = ['peat', 'smoke', 'sherry', 'bourbon cask', 'wine cask', 'fruity', 'citrus', 'vanilla', 'honey', 'spicy', 'oak', 'chocolate', 'nutty', 'floral', 'salty', 'medicinal', 'sweet', 'dry'];
 
@@ -121,6 +125,36 @@
       message = `Could not read that photo (${err.message}).`;
     } finally {
       busy = '';
+    }
+    if (dram.photo && canReadLabel && labelSettings.auto) readLabelNow();
+  }
+
+  // ---- Automatic label reading ----
+  const LABEL_FIELDS = ['distillery', 'name', 'age', 'vintage', 'abv', 'cask', 'bottler', 'type', 'region', 'country'];
+  async function readLabelNow() {
+    if (!dram.photo || labelBusy) return;
+    labelBusy = true;
+    try {
+      const out = await readLabel(dram.photo, labelSettings);
+      const filled = [];
+      for (const k of LABEL_FIELDS) {
+        let v = (out[k] || '').trim();
+        if (!v) continue;
+        if (k === 'distillery') v = findBrand(v)?.name ?? v; // catalogue spelling
+        if (!dram[k] || dram[k] === auto[k]) {
+          dram[k] = v;
+          delete auto[k]; // read from the label: the brand catalogue must not overwrite it
+          filled.push(k);
+        }
+      }
+      if (out.extra && !dram.notes) dram.notes = `Label: ${out.extra}`;
+      message = filled.length
+        ? `Label read: ${[dram.distillery, dram.name, dram.age && `${dram.age}y`, dram.abv && `${dram.abv}%`].filter(Boolean).join(' · ')}. Please check the fields.`
+        : 'Label read, but all fields were already filled in.';
+    } catch (e) {
+      message = e.message;
+    } finally {
+      labelBusy = false;
     }
   }
 
@@ -242,6 +276,9 @@
   <div class="row">
     <button type="button" onclick={() => galleryInput.click()}>🖼 {dram.photo ? 'Other photo' : 'From gallery'}</button>
     <button type="button" onclick={() => barcodeInput.click()}>▥ Scan barcode</button>
+    {#if dram.photo && canReadLabel}
+      <button type="button" onclick={readLabelNow} disabled={labelBusy}>{labelBusy ? 'Reading label…' : '✨ Read label'}</button>
+    {/if}
     {#if dram.barcode}<span class="chip">{dram.barcode}</span>{/if}
   </div>
 
