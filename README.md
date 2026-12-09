@@ -25,7 +25,8 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
   Edit `src/lib/search.js` to add shops.
 - **Automatic price check**: one tap compares Drankgigant and Topslijter, marks the cheapest 70 cl bottle,
   and "Use" saves price and shop. Gall & Gall and Drankdozijn block automated requests, so they get links.
-  Needs the small free price service in [`worker/`](worker/README.md) (Cloudflare Worker).
+  Needs a small price service: upload [`php/prices.php`](php/README.md) to any PHP web host,
+  or deploy the Cloudflare Worker in [`worker/`](worker/README.md).
 - **All drams**: search everything (distillery, type, region, cask, notes, tags), add a dram without an event, filter on tasted / want to buy / bought.
 - **Backup & sharing**: export everything (with photos) as one JSON file; share one event via WhatsApp.
   Importing merges (newer version of a dram wins; nothing gets deleted).
@@ -47,6 +48,7 @@ npm run dev        # http://localhost:5173
 npm run build      # output in dist/
 npm run preview
 npm test           # price service parser + worker tests
+php php/test.php   # same parser tests for the PHP version
 ```
 
 Stack: Vite + Svelte 5, `idb` for IndexedDB, `zxing-wasm` for barcodes, `vite-plugin-pwa` for offline/installing.

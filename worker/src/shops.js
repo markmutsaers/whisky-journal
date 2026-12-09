@@ -50,9 +50,15 @@ export const SHOPS = {
         .map((card) => {
           const path = card.match(/href='(\/assortiment\/[^']+)'/)?.[1];
           const name = card.match(/alt='([^']+)'/)?.[1];
-          const price = card.match(/PropertyValue--price'>(?:<span[^>]*>[^<]*<\/span>)?\s*([\d.,]+)/)?.[1];
+          // Normal: "€ 89,99". On sale: <span class='regular'>€ 46,99</span> <span class='action'>€ 38,99</span>.
+          const priceField = card.match(/PropertyValue--price'>([\s\S]*?)<\/dd>/)?.[1] ?? '';
+          const amounts = priceField.replace(/<[^>]+>/g, ' ').match(/\d[\d.]*,\d{2}/g) ?? [];
+          const onSale = /class='action'/.test(priceField) && amounts.length > 1;
+          const price = onSale ? amounts[amounts.length - 1] : amounts[0];
           const volume = card.match(/PropertyValue--volume'>([^<]+)</)?.[1];
-          return path && name && price ? { name: decode(name), url: `https://www.uwtopslijter.nl${path}`, price: num(price), oldPrice: null, volume: volume ? decode(volume) : '' } : null;
+          return path && name && price
+            ? { name: decode(name), url: `https://www.uwtopslijter.nl${path}`, price: num(price), oldPrice: onSale ? num(amounts[0]) : null, volume: volume ? decode(volume) : '' }
+            : null;
         })
         .filter(Boolean);
     }

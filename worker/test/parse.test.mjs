@@ -22,6 +22,14 @@ test('topslijter parser', { skip: !existsSync(fixture('topslijter.html')) }, () 
   assert.equal(r[0].volume, '70 CL');
 });
 
+test('topslijter parser: sale price', { skip: !existsSync(fixture('topslijter-sale.html')) }, () => {
+  const r = SHOPS.topslijter.parse(readFileSync(fixture('topslijter-sale.html'), 'utf8'));
+  const t10 = r.find((x) => x.name === 'Talisker Whisky 10 Years Old');
+  assert.ok(t10, JSON.stringify(r.map((x) => x.name)));
+  assert.equal(t10.price, 38.99);
+  assert.equal(t10.oldPrice, 46.99);
+});
+
 test('relevance', () => {
   assert.equal(relevance('Lagavulin 16', 'Lagavulin 16 Years Old'), 1);
   assert.ok(relevance('Lagavulin 16', 'Lagavulin 8 Years') < 0.5);

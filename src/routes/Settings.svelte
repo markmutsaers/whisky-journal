@@ -69,9 +69,9 @@
   {#if message}<div class="notice">{message}</div>{/if}
 
   <h2>Price check</h2>
-  <p class="small muted">Address of your price service (see <code>worker/README.md</code> in the repository). Leave empty to only use search links.</p>
+  <p class="small muted">Address of your price service: <code>prices.php</code> on your own web host (see <code>php/README.md</code>), or a Cloudflare Worker. Leave empty to only use search links.</p>
   <div class="row">
-    <input bind:value={priceApi} placeholder="https://whisky-prices.<you>.workers.dev" style="flex:1" inputmode="url" autocapitalize="off" />
+    <input bind:value={priceApi} placeholder="https://your-site.nl/whisky/prices.php" style="flex:1" inputmode="url" autocapitalize="off" />
     <button onclick={savePriceApi}>Save</button>
   </div>
   {#if priceTest}<p class="small muted">{priceTest}</p>{/if}
