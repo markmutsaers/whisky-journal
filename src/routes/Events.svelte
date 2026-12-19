@@ -1,18 +1,32 @@
 <script>
   import { listEvents, countDramsPerEvent, EVENT_KINDS } from '../lib/db.js';
   import { go } from '../lib/router.svelte.js';
+  import { IN_CLAUDE, CLAUDE_APP_URL, ls } from '../lib/platform.js';
 
   let events = $state([]);
   let counts = $state({});
   let loaded = $state(false);
+  let error = $state('');
+  let claudeTip = $state(!IN_CLAUDE && !!CLAUDE_APP_URL && !ls.get('hideClaudeTip'));
 
   $effect(() => {
-    Promise.all([listEvents(), countDramsPerEvent()]).then(([e, c]) => {
-      events = e;
-      counts = c;
-      loaded = true;
-    });
+    // Inside Claude the data comes over the network: say so when it takes long instead of showing nothing.
+    const slow = setTimeout(() => !loaded && (error = 'Your journal can’t be reached yet. Check the connection; it keeps trying.'), 10_000);
+    Promise.all([listEvents(), countDramsPerEvent()])
+      .then(([e, c]) => {
+        events = e;
+        counts = c;
+        loaded = true;
+        error = '';
+      })
+      .catch((e) => (error = e.message))
+      .finally(() => clearTimeout(slow));
+    return () => clearTimeout(slow);
   });
+  function hideTip() {
+    ls.set('hideClaudeTip', '1');
+    claudeTip = false;
+  }
 
   const kindIcon = { festival: '🎪', tasting: '🥃', home: '🏠', bar: '🍸', other: '📍' };
   const fmt = (d) => (d ? new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -20,6 +34,13 @@
 
 <header class="bar"><h1>Whisky Journal</h1></header>
 <main>
+  {#if error}<div class="notice">{error}</div>{/if}
+  {#if claudeTip}
+    <div class="notice small">
+      Using Claude? Open the <a href={CLAUDE_APP_URL} target="_blank" rel="noopener">Whisky Journal inside Claude</a>: it reads labels with your own Claude plan.
+      <a href="#/settings">How it works</a> · <button class="ghost small" style="padding:0;color:var(--accent)" onclick={hideTip}>Hide</button>
+    </div>
+  {/if}
   {#if loaded && events.length === 0}
     <div class="empty stack">
       <p style="font-size:3rem;margin:0">🥃</p>

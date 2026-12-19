@@ -18,12 +18,13 @@ export async function processPhoto(file) {
 }
 
 // Object URLs for Blobs, cleaned up automatically when the element goes away.
+// Inside Claude saved photos are already addresses ("/_blob/..."): those are used as they are.
 export function blobSrc(node, blob) {
   let url;
   const set = (b) => {
     if (url) URL.revokeObjectURL(url);
-    url = b ? URL.createObjectURL(b) : '';
-    node.src = url;
+    url = b instanceof Blob ? URL.createObjectURL(b) : '';
+    node.src = url || (typeof b === 'string' ? b : '');
   };
   set(blob);
   return { update: set, destroy: () => url && URL.revokeObjectURL(url) };

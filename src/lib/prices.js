@@ -1,9 +1,10 @@
+import { ls } from './platform.js';
 // Calls the small price service: php/prices.php on any PHP web host, or the Cloudflare Worker in /worker.
 // Phones can't read shop websites directly (browsers block cross-site requests), so the service does it.
 // The address comes from the build (VITE_PRICE_API) or from the Backup screen (saved on this phone).
 
-export const getPriceApi = () => localStorage.getItem('priceApi') || import.meta.env.VITE_PRICE_API || '';
-export const setPriceApi = (url) => (url ? localStorage.setItem('priceApi', url.trim().replace(/\/+$/, '')) : localStorage.removeItem('priceApi'));
+export const getPriceApi = () => ls.get('priceApi') || import.meta.env.VITE_PRICE_API || '';
+export const setPriceApi = (url) => (url ? ls.set('priceApi', url.trim().replace(/\/+$/, '')) : ls.remove('priceApi'));
 
 export async function checkPrices(query) {
   const base = getPriceApi();

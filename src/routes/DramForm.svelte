@@ -8,6 +8,8 @@
   import { checkPrices, getPriceApi, euro } from '../lib/prices.js';
   import { readLabel, getLabelSettings, labelReadingReady, getIdentifyMethod } from '../lib/label.js';
   import { parsePasted } from '../lib/paste.js';
+  import { ask, askText } from '../lib/dialog.svelte.js';
+  import { IN_CLAUDE } from '../lib/platform.js';
   import Stars from './Stars.svelte';
   import { BRANDS, BOTTLERS, TYPES, findBrand, findExpression } from '../lib/brands.js';
 
@@ -24,13 +26,14 @@
   let prices = $state(null); // result of the automatic price check
   let pricesBusy = $state(false);
   let pricesError = $state('');
-  const hasPriceApi = !!getPriceApi();
+  // Inside Claude the page can't reach other websites, so there is no automatic price check there.
+  const hasPriceApi = !IN_CLAUDE && !!getPriceApi();
   const labelSettings = getLabelSettings();
   const canReadLabel = labelReadingReady(labelSettings);
   let labelBusy = $state(false);
-  // Preferred way to identify the bottle. Claude only when it is set up; otherwise fall back to Lens.
+  // Preferred way to identify the bottle. Claude only when it is set up; otherwise fall back to Google Images.
   const chosen = getIdentifyMethod();
-  const identify = chosen === 'claude' && !canReadLabel ? 'lens' : chosen;
+  const identify = chosen === 'claude' && !canReadLabel ? 'images' : chosen;
 
   const FLAVOURS = ['peat', 'smoke', 'sherry', 'bourbon cask', 'wine cask', 'fruity', 'citrus', 'vanilla', 'honey', 'spicy', 'oak', 'chocolate', 'nutty', 'floral', 'salty', 'medicinal', 'sweet', 'dry'];
 
@@ -124,7 +127,12 @@
         const code = await scanBarcode(dram.photo).catch(() => null);
         if (code) await applyBarcode(code);
       }
-      if (id) await saveDram(dram); // existing dram: keep the new photo right away
+      if (id) {
+        // Existing dram: keep the new photo right away (inside Claude it comes back as an uploaded address).
+        const saved = await saveDram(dram);
+        dram.photo = saved.photo;
+        dram.thumb = saved.thumb;
+      }
     } catch (err) {
       message = `Could not read that photo (${err.message}).`;
     } finally {
@@ -159,7 +167,7 @@
     } catch {
       /* no clipboard permission: ask instead */
     }
-    if (!text.trim()) text = prompt('Paste the bottle name (e.g. copied from Google Lens):') || '';
+    if (!text.trim()) text = (await askText('Paste the bottle name (e.g. copied from Google Lens or a shop):', { placeholder: 'Ardbeg Uigeadail 54.2%' })) || '';
     if (!text.trim()) return;
     const found = parsePasted(text);
     const filled = applyFound(found);
@@ -212,7 +220,7 @@
       message = `Barcode ${code}: you logged this before as "${dramTitle(known)}". Details copied.`;
       return;
     }
-    const off = await lookupBarcode(code);
+    const off = IN_CLAUDE ? null : await lookupBarcode(code); // other websites are out of reach inside Claude
     if (off && (off.name || off.brand)) {
       if (!dram.distillery && off.brand) dram.distillery = off.brand;
       if (!dram.name && off.name) dram.name = off.name;
@@ -262,7 +270,12 @@
   }
 
   async function save(addAnother = false) {
-    await saveDram(dram);
+    try {
+      await saveDram(dram);
+    } catch (e) {
+      message = `Not saved: ${e.message}`;
+      return;
+    }
     if (addAnother) {
       // New, empty dram at the same event: fast logging at a festival.
       dram = newDram({ eventId: dram.eventId });
@@ -278,7 +291,7 @@
   }
 
   async function remove() {
-    if (!confirm('Delete this dram?')) return;
+    if (!(await ask('Delete this dram?', { okLabel: 'Delete', danger: true }))) return;
     await deleteDram(dram.id);
     back();
   }
@@ -315,7 +328,11 @@
     </div>
   {:else if identify === 'lens' && dram.photo}
     <div class="row">
-      <button type="button" class="primary" onclick={lens}>🔍 Identify with Google Lens</button>
+      {#if IN_CLAUDE}
+        <a class="btn primary" target="_blank" rel="noopener" href="https://lens.google.com/">🔍 Open Google Lens</a>
+      {:else}
+        <button type="button" class="primary" onclick={lens}>🔍 Identify with Google Lens</button>
+      {/if}
       <button type="button" onclick={pasteName}>📋 Paste name</button>
     </div>
     <p class="muted small" style="margin:0">In Google Lens, long-press the bottle name to copy it, come back and tap <b>Paste name</b>.</p>
@@ -448,7 +465,8 @@
   {:else}
     <div class="row">
       {#if dram.photo && canReadLabel}<button type="button" onclick={readLabelNow} disabled={labelBusy}>✨ Read label (Claude)</button>{/if}
-      {#if dram.photo}<button type="button" onclick={lens} title="Opens the share sheet: pick Google / Google Lens">🔍 Google Lens</button>{/if}
+      {#if dram.photo && IN_CLAUDE}<a class="btn" target="_blank" rel="noopener" href="https://lens.google.com/">🔍 Google Lens</a>
+      {:else if dram.photo}<button type="button" onclick={lens} title="Opens the share sheet: pick Google / Google Lens">🔍 Google Lens</button>{/if}
       <button type="button" onclick={pasteName}>📋 Paste name</button>
       {#if query}
         <a class="btn" target="_blank" rel="noopener" href={googleImages(query)}>🖼 Images</a>

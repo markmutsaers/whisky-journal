@@ -5,3 +5,4 @@ dev-dist
 cache-prices/
 php/label-config.php
 cache-label/
+dist-claude

@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:claude": "VITE_TARGET=claude vite build",
     "preview": "vite preview",
     "test": "node --test worker/test/*.test.mjs src/lib/*.test.mjs"
   },

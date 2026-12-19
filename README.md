@@ -3,7 +3,32 @@
 A phone-first app to remember what you tasted at whisky festivals, tastings and at home:
 photos, quick notes, scores, barcodes and price lookups at Dutch shops.
 
-It's a **PWA** (installable web app): everything is stored **on your phone** (IndexedDB). No account and no server, and nothing runs in the cloud.
+It comes in two versions, from the same code:
+
+| | Website (PWA) | Inside Claude |
+|---|---|---|
+| Open | https://markmutsaers.github.io/whisky-journal/ | [Whisky Journal in Claude](https://claude.ai/artifact/3z5VEBBRw6YeKW51Ke1r8A) (Claude app or claude.ai) |
+| Needs | nothing, free | a Claude account (label reading counts toward its usage) |
+| Data | on the phone (IndexedDB) | in your Claude account, private to you, on every device |
+| Identify bottles | Google Images by default; Lens; Claude with your own API key | Claude reads the label with your own plan; Google Images and Lens too |
+| Automatic price check | yes (with `prices.php` or the worker) | no (Claude pages can't reach other sites); shop links work |
+| Offline | yes, once installed | no |
+
+The two keep separate data: move drams between them with **Export** and **Import** (Backup tab).
+
+### Opening the Claude version on your phone
+
+1. Install the **Claude** app (iPhone or Android) and sign in.
+2. Tap the [Whisky Journal in Claude](https://claude.ai/artifact/3z5VEBBRw6YeKW51Ke1r8A) link (it's also on the website's
+   home screen and under Backup → Open inside Claude). It opens in the Claude app, or at claude.ai in the browser.
+3. The first time you tap **✨ Read label**, allow Claude to be used. It counts toward your normal Claude usage.
+
+The link only works for others once the owner shares it from claude.ai (open it → **Share**). Friends need a Claude
+account. To let them upload their own photos, give them **Editor** access. Each person's journal stays private to them,
+the owner included.
+
+Building the Claude version: `npm run build:claude` writes `dist-claude/`, which is uploaded as a Claude artifact
+with the capabilities `db`, `user`, `assets`, `downloads` and `sample` (images).
 
 ## Features
 
@@ -21,8 +46,8 @@ It's a **PWA** (installable web app): everything is stored **on your phone** (In
 - **Automatic label reading**: after taking a photo, Claude reads distillery, name, age, ABV, cask, bottler, type and region
   from the label and fills in the empty fields (you check them). Runs through [`php/label.php`](php/README.md) on your own
   web host (API key stays on the server, friends use an access code) or directly with your own API key.
-- **Choose how to identify bottles** (Backup → Identifying bottles): Claude (automatic, paid), Google Lens (free) or
-  Google Images (free). The chosen way gets the big button under the photo; the others stay available.
+- **Choose how to identify bottles** (Backup → Identifying bottles): Claude (automatic), Google Images (free, the default
+  on the website) or Google Lens (free). The chosen way gets the big button under the photo; the others stay available.
 - **Paste name**: copy a bottle name in Google Lens, a shop or Whiskybase and paste it; the app recognises distillery,
   edition, age, ABV and vintage using the brand catalogue (free, offline, `src/lib/paste.js`).
 - **Photos from the gallery**: use an older photo (e.g. one you took at the festival) instead of the camera,
@@ -52,7 +77,8 @@ Still, export a backup now and then (Backup tab).
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # output in dist/
+npm run build      # website, output in dist/
+npm run build:claude  # Claude version, output in dist-claude/
 npm run preview
 npm test           # price service parser + worker tests
 php php/test.php   # same parser tests for the PHP version

@@ -1,5 +1,8 @@
-// All data lives on the device in IndexedDB. Photos are stored as Blobs.
+// Website: all data lives on the device in IndexedDB, photos stored as Blobs.
+// Inside Claude: data lives in Claude's storage (see store-claude.js); photos are "/_blob/..." addresses.
 import { openDB } from 'idb';
+import { IN_CLAUDE } from './platform.js';
+import * as cs from './store-claude.js';
 
 const DB_NAME = 'whisky-journal';
 const DB_VERSION = 1;
@@ -35,6 +38,7 @@ export function db() {
 }
 
 export async function requestPersistentStorage() {
+  if (IN_CLAUDE) return;
   // Asks the browser not to evict our data when the device is low on space.
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
@@ -97,12 +101,13 @@ export function newDram(partial = {}) {
 
 // ---- events ----
 export async function listEvents() {
-  const all = await (await db()).getAll('events');
+  const all = IN_CLAUDE ? await cs.listEvents() : await (await db()).getAll('events');
   return all.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
 }
-export const getEvent = async (id) => (await db()).get('events', id);
-export const saveEvent = async (ev) => (await db()).put('events', plain(ev));
+export const getEvent = async (id) => (IN_CLAUDE ? cs.getEvent(id) : (await db()).get('events', id));
+export const saveEvent = async (ev) => (IN_CLAUDE ? cs.saveEvent(plain(ev)) : (await db()).put('events', plain(ev)));
 export async function deleteEvent(id) {
+  if (IN_CLAUDE) return cs.deleteEvent(id);
   const d = await db();
   const tx = d.transaction(['events', 'drams'], 'readwrite');
   // Drams are kept (they are your memory) but moved to "no event".
@@ -116,6 +121,11 @@ export async function deleteEvent(id) {
 
 // ---- drams ----
 export async function listDrams(eventId) {
+  if (IN_CLAUDE) {
+    const all = await cs.listAllDrams();
+    const list = eventId === undefined ? all : all.filter((x) => (x.eventId ?? null) === eventId);
+    return list.sort((a, b) => b.createdAt - a.createdAt);
+  }
   const d = await db();
   // null is not a valid IndexedDB key, so "no event" drams are found by filtering.
   const list =
@@ -124,18 +134,25 @@ export async function listDrams(eventId) {
     : await d.getAllFromIndex('drams', 'eventId', eventId);
   return list.sort((a, b) => b.createdAt - a.createdAt);
 }
-export const getDram = async (id) => (await db()).get('drams', id);
-export const saveDram = async (dram) => (await db()).put('drams', { ...plain(dram), updatedAt: Date.now() });
-export const deleteDram = async (id) => (await db()).delete('drams', id);
+export const getDram = async (id) => (IN_CLAUDE ? cs.getDram(id) : (await db()).get('drams', id));
+/** Saves a dram. Returns what was stored (inside Claude, new photos become "/_blob/..." addresses). */
+export async function saveDram(dram) {
+  const out = { ...plain(dram), updatedAt: Date.now() };
+  if (IN_CLAUDE) return cs.saveDram(out);
+  await (await db()).put('drams', out);
+  return out;
+}
+export const deleteDram = async (id) => (IN_CLAUDE ? cs.deleteDram(id) : (await db()).delete('drams', id));
 
 export async function findByBarcode(code) {
   if (!code) return [];
+  if (IN_CLAUDE) return cs.findByBarcode(code);
   return (await db()).getAllFromIndex('drams', 'barcode', code);
 }
 
 export async function countDramsPerEvent() {
   const counts = {};
-  for (const d of await (await db()).getAll('drams')) counts[d.eventId] = (counts[d.eventId] || 0) + 1;
+  for (const d of await listDrams()) counts[d.eventId] = (counts[d.eventId] || 0) + 1;
   return counts;
 }
 

@@ -6,6 +6,8 @@
 //  - "direct": straight to the Claude API with your own API key, stored on this phone only.
 //
 // The SDK is loaded on first use only, so it doesn't slow down starting the app.
+import { IN_CLAUDE, cap, ls } from './platform.js';
+
 export const MODELS = {
   'claude-opus-5-5': 'Claude Opus 5.5 (best, ~€0.02 per label)',
   'claude-sonnet-5-5': 'Claude Sonnet 5.5 (~€0.01 per label)',
@@ -18,7 +20,7 @@ const SUPPORTS_FALLBACKS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5']);
 
 const KEY = 'labelReading';
 export function getLabelSettings() {
-  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  const saved = JSON.parse(ls.get(KEY) || '{}');
   return {
     mode: saved.mode || (import.meta.env.VITE_LABEL_API ? 'host' : 'off'), // off | host | direct
     hostUrl: saved.hostUrl || import.meta.env.VITE_LABEL_API || '',
@@ -28,21 +30,24 @@ export function getLabelSettings() {
     auto: saved.auto ?? true // read the label automatically after taking a photo
   };
 }
-export const saveLabelSettings = (s) => localStorage.setItem(KEY, JSON.stringify(s));
+export const saveLabelSettings = (s) => ls.set(KEY, JSON.stringify(s));
 
 // How this person prefers to identify bottles; the others stay available as secondary buttons.
 export const IDENTIFY_METHODS = {
-  claude: 'Claude: reads the label automatically (paid, needs setup)',
+  claude: IN_CLAUDE ? 'Claude: reads the label automatically (uses your Claude plan)' : 'Claude: reads the label automatically (paid, needs setup)',
   lens: 'Google Lens: search with the photo, paste the name back (free)',
   images: 'Google Images: search by name or barcode (free)'
 };
 export function getIdentifyMethod() {
-  const saved = localStorage.getItem('identifyWith');
+  const saved = ls.get('identifyWith');
   if (saved && IDENTIFY_METHODS[saved]) return saved;
-  return labelReadingReady() ? 'claude' : 'lens';
+  // Inside Claude, label reading comes with the viewer's subscription. On the website it needs setup,
+  // so the free Google Images search is the default there.
+  return labelReadingReady() ? 'claude' : 'images';
 }
-export const setIdentifyMethod = (m) => localStorage.setItem('identifyWith', m);
+export const setIdentifyMethod = (m) => ls.set('identifyWith', m);
 export function labelReadingReady(s = getLabelSettings()) {
+  if (IN_CLAUDE) return true;
   return (s.mode === 'host' && !!s.hostUrl) || (s.mode === 'direct' && !!s.apiKey);
 }
 
@@ -107,6 +112,7 @@ async function makeClient(s) {
 
 /** Reads a label photo (JPEG Blob). Returns the parsed fields; throws with a readable message on failure. */
 export async function readLabel(photo, s = getLabelSettings()) {
+  if (IN_CLAUDE) return readLabelInClaude(photo);
   if (!labelReadingReady(s)) throw new Error('Label reading is not set up (Backup → Label reading).');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const { betaZodOutputFormat } = await import('@anthropic-ai/sdk/helpers/beta/zod');
@@ -148,4 +154,37 @@ export async function readLabel(photo, s = getLabelSettings()) {
   const out = response.parsed_output;
   if (!out.is_whisky_label) throw new Error('No whisky label found in this photo.');
   return out;
+}
+
+// ---- Inside Claude: ask Claude through the page's `sample` service, on the viewer's own plan ----
+const FIELDS = ['distillery', 'name', 'age', 'vintage', 'abv', 'cask', 'bottler', 'type', 'region', 'country', 'volume', 'extra'];
+const JSON_PROMPT = `${PROMPT}
+
+Answer with one JSON object with exactly these keys, all strings except is_whisky_label (a boolean):
+is_whisky_label, ${FIELDS.join(', ')}.`;
+
+async function readLabelInClaude(photo) {
+  const sample = await cap('sample');
+  if (!sample) throw new Error('Label reading is not available here. Open the app in Claude while signed in.');
+  let out;
+  try {
+    const image = typeof photo === 'string' ? await (await fetch(photo)).blob() : photo; // saved photos are /_blob/ URLs
+    out = await sample.json(JSON_PROMPT, { images: [image], modelTier: 'default', effort: 'low' });
+  } catch (e) {
+    const code = e?.code;
+    if (code === 'not_granted') throw new Error('Label reading needs your permission. Tap Read label again and allow it.');
+    if (code === 'rate_limited') throw new Error(e.reason === 'usage_limit' ? 'Your Claude usage limit is reached. Try again later or use Google Images.' : 'Too many requests right now. Try again in a minute.');
+    if (code === 'images_unavailable') throw new Error('Reading photos is not available on this Claude plan or app.');
+    if (code === 'image_rejected') throw new Error('Claude could not use this photo. Try another one.');
+    if (code === 'refused') throw new Error('The photo could not be read.');
+    if (code === 'invalid_json') throw new Error('Could not read the label. Try a sharper photo.');
+    if (code === 'cancelled') throw new Error('Label reading was cancelled.');
+    throw new Error(`Label reading failed${e?.message ? `: ${e.message}` : '.'}`);
+  }
+  if (!out || typeof out !== 'object') throw new Error('Could not read the label. Try a sharper photo.');
+  // The answer is not validated by the platform: keep only string fields we know.
+  const clean = { is_whisky_label: out.is_whisky_label !== false };
+  for (const k of FIELDS) clean[k] = typeof out[k] === 'string' || typeof out[k] === 'number' ? String(out[k]).slice(0, 200) : '';
+  if (!clean.is_whisky_label) throw new Error('No whisky label found in this photo.');
+  return clean;
 }

@@ -1,4 +1,5 @@
 <script>
+  import { ask } from '../lib/dialog.svelte.js';
   import { getEvent, saveEvent, deleteEvent, newEvent, EVENT_KINDS } from '../lib/db.js';
   import { go, back } from '../lib/router.svelte.js';
 
@@ -15,7 +16,7 @@
     go(`#/event/${ev.id}`);
   }
   async function remove() {
-    if (!confirm('Delete this event? Its drams are kept under "Drams without event".')) return;
+    if (!(await ask('Delete this event? Its drams are kept under "Drams without event".', { okLabel: 'Delete', danger: true }))) return;
     await deleteEvent(ev.id);
     go('#/');
   }

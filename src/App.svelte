@@ -6,6 +6,7 @@
   import DramForm from './routes/DramForm.svelte';
   import Library from './routes/Library.svelte';
   import Settings from './routes/Settings.svelte';
+  import Dialog from './routes/Dialog.svelte';
 
   const seg = $derived(route.path.split('/').filter(Boolean));
   const tab = $derived(seg[0] === 'library' ? 'library' : seg[0] === 'settings' ? 'settings' : 'events');
@@ -38,3 +39,5 @@
   <a href="#/library" class:active={tab === 'library'}><span class="icon">📚</span>All drams</a>
   <a href="#/settings" class:active={tab === 'settings'}><span class="icon">⚙️</span>Backup</a>
 </nav>
+
+<Dialog />

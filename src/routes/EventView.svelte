@@ -21,8 +21,13 @@
     return rated.length ? (rated.reduce((s, d) => s + d.score, 0) / rated.length / 2).toFixed(1) : null;
   });
 
+  let shareError = $state('');
   async function share() {
-    await shareOrDownload(await exportFile(id));
+    try {
+      await shareOrDownload(await exportFile(id));
+    } catch (e) {
+      shareError = e.message;
+    }
   }
 </script>
 
@@ -35,6 +40,7 @@
   {/if}
 </header>
 <main>
+  {#if shareError}<div class="notice">{shareError}</div>{/if}
   {#if ev}
     <p class="muted small" style="margin:.2rem 0 .8rem">
       {EVENT_KINDS[ev.kind]} · {ev.date}{ev.location ? ` · ${ev.location}` : ''}{ev.company ? ` · with ${ev.company}` : ''}
